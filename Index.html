@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Milk Receipt">
+<title>Milk Receipt Calculator</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; padding: 12px; color: #333; }
+.container { max-width: 420px; margin: auto; background: #fff; border: 2px solid #000; padding: 16px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+h2 { text-align: center; margin: 8px 0 4px 0; color: #000; font-size: 20px; }
+.subtitle { text-align: center; font-size: 12px; color: #555; margin-bottom: 14px; }
+.install-banner { display:none; background:#000; color:#fff; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:13px; align-items:center; justify-content:space-between; gap:8px; }
+.install-banner button { background:#fff; color:#000; border:none; border-radius:6px; padding:6px 12px; font-weight:bold; font-size:13px; cursor:pointer; white-space:nowrap; }
+.input-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.input-box input:first-child { grid-column: 1 / -1; }
+input { padding: 12px; font-size: 16px; border: 1.5px solid #555; border-radius: 6px; width: 100%; background: #fff; }
+input:focus { outline: none; border-color: #000; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button.btn-calc, button.btn-next { padding: 12px; font-size: 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
+.btn-calc { background: #000; color: #fff; }
+.btn-next { background: #555; color: #fff; }
+button:active { opacity: 0.8; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 15px; }
+td { border: 1px solid #000; padding: 9px 8px; text-align: center; }
+.label { text-align: left; font-weight: bold; background: #f8f8f8; width: 55%; }
+.result { font-weight: bold; color: #000; }
+.note { font-size: 12px; color: #666; text-align: center; margin: 8px 0; }
+.rate-badge { display:inline-block; background:#d4edda; border:1px solid #28a745; border-radius:6px; padding:6px 10px; font-weight:bold; font-size:15px; color:#155724; }
+.rate-breakdown { font-size:12px; color:#555; margin-top:4px; }
+.slab-title { font-weight:bold; font-size:13px; text-align:center; margin:14px 0 6px 0; color:#333; }
+.slab-table { width:100%; border-collapse:collapse; font-size:12px; }
+.slab-table th { background:#000; color:#fff; padding:5px 4px; text-align:center; }
+.slab-table td { border:1px solid #999; padding:5px 4px; text-align:center; }
+.slab-table tr.active-slab td { background:#d4edda; font-weight:bold; color:#155724; }
+.offline-badge { display:none; background:#fff3cd; color:#856404; border:1px solid #ffc107; border-radius:6px; padding:5px 10px; font-size:12px; text-align:center; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="install-banner" id="installBanner">
+    <span>Install as Android App</span>
+    <button onclick="installApp()">Install</button>
+  </div>
+
+  <h2>MILK RECEIPT NOTE</h2>
+  <div class="subtitle">Rate auto-set from Volume Slab &bull; Works Offline</div>
+
+  <div class="input-box">
+    <input type="number" id="volume" placeholder="Volume (Liters)" inputmode="decimal" step="0.1" min="0" oninput="previewSlab()">
+    <input type="number" id="fat"    placeholder="Fat %" inputmode="decimal" step="0.1" min="0">
+    <input type="number" id="lr"     placeholder="LR (CLR corrected)" inputmode="decimal" step="0.1" min="0">
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-calc" onclick="calculate()">Calculate</button>
+    <button class="btn-next" onclick="nextEntry()">Next Entry</button>
+  </div>
+
+  <div class="note">LR must be temperature-corrected to 15.5 degrees C (CLR)</div>
+
+  <table>
+    <tr><td class="label">Gross Volume (L)</td>   <td class="result" id="gv">--</td></tr>
+    <tr><td class="label">Fat %</td>               <td class="result" id="fatOut">--</td></tr>
+    <tr><td class="label">LR (CLR)</td>            <td class="result" id="lrOut">--</td></tr>
+    <tr><td class="label">SNF %</td>               <td class="result" id="snf">--</td></tr>
+    <tr><td class="label">TS %</td>                <td class="result" id="ts">--</td></tr>
+    <tr><td class="label">Volume @ 13% TS (L)</td> <td class="result" id="v13">--</td></tr>
+    <tr>
+      <td class="label">Rate @ 13% TS<br>(PKR/L)</td>
+      <td id="rateCell" style="text-align:center;">--</td>
+    </tr>
+    <tr><td class="label">Payment (PKR)</td>       <td class="result" id="payment">--</td></tr>
+  </table>
+
+  <div class="slab-title">Volume Incentive Slab Chart</div>
+  <table class="slab-table" id="slabTable">
+    <tr><th>Sr.</th><th>Volume Slab (L)</th><th>Base (Rs)</th><th>Incentive</th><th>Net Rate</th><th>Points</th></tr>
+    <tr data-slab="1"><td>1</td><td>&lt;50</td><td>117</td><td>0</td><td>117</td><td>5</td></tr>
+    <tr data-slab="2"><td>2</td><td>51-100</td><td>117</td><td>1</td><td>118</td><td>10</td></tr>
+    <tr data-slab="3"><td>3</td><td>101-200</td><td>117</td><td>2</td><td>119</td><td>20</td></tr>
+    <tr data-slab="4"><td>4</td><td>201-300</td><td>117</td><td>3</td><td>120</td><td>30</td></tr>
+    <tr data-slab="5"><td>5</td><td>301-400</td><td>117</td><td>4</td><td>121</td><td>40</td></tr>
+    <tr data-slab="6"><td>6</td><td>401-500</td><td>117</td><td>5</td><td>122</td><td>50</td></tr>
+  </table>
+
+  <div class="offline-badge" id="offlineBadge">App is running offline</div>
+</div>
+
+<script>
+// \u2500\u2500 Service Worker for offline support \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+if ('serviceWorker' in navigator) {
+  var swCode = [
+    "var CACHE='milk-v1';",
+    "self.addEventListener('install',function(e){",
+    "  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll([self.location.pathname]);}));",
+    "  self.skipWaiting();",
+    "});",
+    "self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});",
+    "self.addEventListener('fetch',function(e){",
+    "  e.respondWith(caches.match(e.request).then(function(r){",
+    "    return r||fetch(e.request).catch(function(){return caches.match(e.request);});",
+    "  }));",
+    "});"
+  ].join('\n');
+  var swBlob = new Blob([swCode], { type: 'application/javascript' });
+  var swUrl  = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swUrl).catch(function(){});
+}
+
+// Offline indicator
+window.addEventListener('online',  function(){ document.getElementById('offlineBadge').style.display='none'; });
+window.addEventListener('offline', function(){ document.getElementById('offlineBadge').style.display='block'; });
+
+// \u2500\u2500 Install prompt \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+var deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+function installApp() {
+  if (!deferredPrompt) {
+    alert('To install the app:\n1. Open in Chrome\n2. Tap menu (3 dots)\n3. Tap "Add to Home Screen"');
+    return;
+  }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function() {
+    deferredPrompt = null;
+    document.getElementById('installBanner').style.display = 'none';
+  });
+}
+window.addEventListener('appinstalled', function() {
+  document.getElementById('installBanner').style.display = 'none';
+});
+
+// \u2500\u2500 Slab data \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+var SLABS = [
+  { max: 50,  incentive: 0, netRate: 117, points: 5,  label: "<50" },
+  { max: 100, incentive: 1, netRate: 118, points: 10, label: "51-100" },
+  { max: 200, incentive: 2, netRate: 119, points: 20, label: "101-200" },
+  { max: 300, incentive: 3, netRate: 120, points: 30, label: "201-300" },
+  { max: 400, incentive: 4, netRate: 121, points: 40, label: "301-400" },
+  { max: 500, incentive: 5, netRate: 122, points: 50, label: "401-500" }
+];
+
+function getSlabForVolume(vol) {
+  for (var i = 0; i < SLABS.length; i++) {
+    if (vol <= SLABS[i].max) return { slab: SLABS[i], index: i + 1 };
+  }
+  return { slab: SLABS[SLABS.length - 1], index: SLABS.length };
+}
+
+function highlightSlab(idx) {
+  document.querySelectorAll("#slabTable tr[data-slab]").forEach(function(r) {
+    r.classList.toggle("active-slab", parseInt(r.getAttribute("data-slab")) === idx);
+  });
+}
+
+function rateBadgeHTML(s) {
+  return '<div class="rate-badge">' + s.netRate + ' PKR/L</div>' +
+    '<div class="rate-breakdown">Base 117 + Incentive ' + s.incentive +
+    ' | Slab: ' + s.label + ' L | ' + s.points + ' pts</div>';
+}
+
+function previewSlab() {
+  var vol = parseFloat(document.getElementById("volume").value);
+  if (isNaN(vol) || vol <= 0) { highlightSlab(-1); document.getElementById("rateCell").innerHTML = "--"; return; }
+  var r = getSlabForVolume(vol);
+  highlightSlab(r.index);
+  document.getElementById("rateCell").innerHTML = rateBadgeHTML(r.slab);
+}
+
+function calculate() {
+  var volume = parseFloat(document.getElementById("volume").value);
+  var fat    = parseFloat(document.getElementById("fat").value);
+  var lr     = parseFloat(document.getElementById("lr").value);
+  if (isNaN(volume) || volume <= 0) { alert("Enter a valid Volume."); return; }
+  if (isNaN(fat)    || fat < 0)     { alert("Enter a valid Fat %."); return; }
+  if (isNaN(lr)     || lr <= 0)     { alert("
